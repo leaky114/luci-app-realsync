@@ -74,15 +74,18 @@ return view.extend({
 		o = s.option(form.Flag, 'enabled', _('Task enabled'));
 		o.default = '1';
 		o.rmempty = false;
+		o.editable = true;
 
 		o = s.option(form.Value, 'task_name', _('Task name'),
 			_('A descriptive name used in status and log messages.'));
 		o.rmempty = false;
+		o.editable = true;
 
 		o = s.option(form.Value, 'source_dir', _('Source directory'),
 			_('Absolute path. The contents of this directory are copied.'));
 		o.placeholder = '/mnt/data';
 		o.rmempty = false;
+		o.editable = true;
 		o.validate = function(section_id, value) {
 			if (value == null || value === '')
 				return _('Please enter a source directory.');
@@ -95,6 +98,7 @@ return view.extend({
 			_('Absolute path. It is created automatically when missing.'));
 		o.placeholder = '/mnt/backup/data';
 		o.rmempty = false;
+		o.editable = true;
 		o.validate = function(section_id, value) {
 			if (value == null || value === '')
 				return _('Please enter a destination directory.');
@@ -111,6 +115,7 @@ return view.extend({
 		o.value('manual', _('Manual only'));
 		o.default = 'interval';
 		o.rmempty = false;
+		o.editable = true;
 		o.textvalue = function(section_id) {
 			var labels = {
 				interval: _('Fixed interval'),
@@ -129,6 +134,7 @@ return view.extend({
 		o.value('skip', _('Skip existing files'));
 		o.default = 'overwrite';
 		o.rmempty = false;
+		o.editable = true;
 		o.textvalue = function(section_id) {
 			var labels = {
 				overwrite: _('Overwrite / update'),
@@ -144,7 +150,7 @@ return view.extend({
 		o.value('size_time', _('Size + time'));
 		o.default = 'size_time';
 		o.rmempty = false;
-		o.depends('existing_files', 'overwrite');
+		o.editable = true;
 		o.textvalue = function(section_id) {
 			var labels = {
 				size: _('Size'),
@@ -158,6 +164,7 @@ return view.extend({
 			_('Delete files in the destination that no longer exist in the source. Use with care.'));
 		o.default = '0';
 		o.rmempty = false;
+		o.editable = true;
 
 		/* Advanced options, shown in the row "More" dialog. */
 		o = s.option(form.Value, 'interval_minutes', _('Interval (minutes)'),
