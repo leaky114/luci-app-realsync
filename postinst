@@ -1,0 +1,13 @@
+#!/bin/sh
+#
+# postinst for luci-app-realsync.
+
+[ -n "$IPKG_INSTROOT" ] && exit 0
+
+if [ -x /etc/uci-defaults/95-luci-app-realsync ]; then
+	/etc/uci-defaults/95-luci-app-realsync
+fi
+
+/etc/init.d/rpcd reload 2>/dev/null
+
+exit 0

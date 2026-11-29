@@ -1,0 +1,16 @@
+# Keep shell, ucode, JavaScript and PO files LF on all platforms.
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.uc text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.po text eol=lf
+*.md text eol=lf
+Makefile text eol=lf
+
+# Binary artifacts
+*.lmo binary
+*.ipk binary
+*.png binary
+*.gz binary

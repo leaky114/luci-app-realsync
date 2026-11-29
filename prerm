@@ -1,0 +1,10 @@
+#!/bin/sh
+#
+# prerm for luci-app-realsync.
+
+[ -n "$IPKG_INSTROOT" ] && exit 0
+
+/etc/init.d/realsync stop 2>/dev/null
+/etc/init.d/realsync disable 2>/dev/null
+
+exit 0

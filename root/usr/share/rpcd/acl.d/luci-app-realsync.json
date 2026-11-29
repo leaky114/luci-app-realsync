@@ -1,0 +1,17 @@
+{
+	"luci-app-realsync": {
+		"description": "Grant access to the Realsync status and control API",
+		"read": {
+			"ubus": {
+				"luci.realsync": [ "status", "log" ]
+			},
+			"uci": [ "realsync" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.realsync": [ "run", "restart", "clear_log" ]
+			},
+			"uci": [ "realsync" ]
+		}
+	}
+}
