@@ -77,7 +77,7 @@ function task_list() {
 
 			last_start: int(state.last_start) ?? 0,
 			last_end: int(state.last_end) ?? 0,
-			last_exit: int(state.last_exit) ?? null,
+			last_exit: (state.last_exit != null && state.last_exit != '') ? int(state.last_exit) : null,
 			last_result: state.last_result ?? '',
 			last_message: state.last_message ?? '',
 			next_run: int(state.next_run) ?? 0

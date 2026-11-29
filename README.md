@@ -14,10 +14,10 @@
 ## 快速下载安装
 
 ```sh
-wget -O /tmp/luci-app-realsync_1.0.0-1_all.ipk \
-  https://github.com/leaky114/luci-app-realsync/releases/download/v1.0.0/luci-app-realsync_1.0.0-1_all.ipk
+wget -O /tmp/luci-app-realsync_1.0.1-1_all.ipk \
+  https://github.com/leaky114/luci-app-realsync/releases/download/v1.0.1/luci-app-realsync_1.0.1-1_all.ipk
 opkg update
-opkg install /tmp/luci-app-realsync_1.0.0-1_all.ipk
+opkg install /tmp/luci-app-realsync_1.0.1-1_all.ipk
 ```
 
 ## 功能
@@ -33,6 +33,8 @@ opkg install /tmp/luci-app-realsync_1.0.0-1_all.ipk
 - 服务启动时可选择立即执行一次完整同步。
 - 状态页显示服务状态、任务状态、上次结果、上次同步时间、下次同步时间。
 - 日志页支持刷新、清空、自动刷新（5 秒）。
+- 每次同步会逐个文件记录变更情况：`复制文件`、`删除文件`、`创建链接`、`更新文件属性`；
+  目录变更在 `debug` 级别记录。
 - “立即同步”通过 SIGUSR1 + 触发文件双重机制，通常在 1 秒内响应。
 - ACL 权限控制：读取状态/日志与执行操作分别授权。
 - 中文翻译（zh-cn）随主包安装，不依赖 `luci-compat` 或旧版 Lua CBI。
@@ -46,7 +48,7 @@ opkg install /tmp/luci-app-realsync_1.0.0-1_all.ipk
 | 调度 | 仅实时监听 | 间隔 / 每天 / 每周 / 实时 / 手动 |
 | 调度器 | 每个任务一个 inotify 循环 | procd + 每任务独立 worker |
 | 状态 | `ps` 粗粒度判断 | 状态文件 + PID 校验 + API |
-| 日志 | 简单写文件 | 级别、轮转、任务名、清空 API |
+| 日志 | 简单写文件 | 逐文件复制/删除记录、级别、轮转、清空 API |
 | 安装 | 手工复制脚本 | 标准 `.ipk` 包 |
 | 依赖 | `luci-compat` 旧运行时 | 24.10 自带 `rpcd-mod-ucode` |
 
@@ -99,8 +101,8 @@ OpenWrt SDK 的 `po2lmo` 工具。
 输出：
 
 ```text
-dist/luci-app-realsync_1.0.0-1_all.ipk
-dist/luci-app-realsync_1.0.0-1_all.ipk.sha256
+dist/luci-app-realsync_1.0.1-1_all.ipk
+dist/luci-app-realsync_1.0.1-1_all.ipk.sha256
 ```
 
 ### 方式二：使用 OpenWrt SDK
@@ -120,10 +122,10 @@ make package/luci-app-realsync/compile V=s
 从本地构建产物安装：
 
 ```sh
-scp dist/luci-app-realsync_1.0.0-1_all.ipk root@192.168.1.8:/tmp/
+scp dist/luci-app-realsync_1.0.1-1_all.ipk root@192.168.1.8:/tmp/
 ssh root@192.168.1.8
 opkg update
-opkg install /tmp/luci-app-realsync_1.0.0-1_all.ipk
+opkg install /tmp/luci-app-realsync_1.0.1-1_all.ipk
 ```
 
 也可以直接从 GitHub Release 下载安装，见上方“快速下载安装”。
@@ -133,7 +135,7 @@ opkg install /tmp/luci-app-realsync_1.0.0-1_all.ipk
 升级：
 
 ```sh
-opkg install --force-reinstall /tmp/luci-app-realsync_1.0.0-1_all.ipk
+opkg install --force-reinstall /tmp/luci-app-realsync_1.0.1-1_all.ipk
 /etc/init.d/rpcd reload
 ```
 
@@ -270,6 +272,7 @@ uci commit realsync
 - 每天/每周下次运行时间计算。
 - 实时 inotify 同步、实时模式“立即同步”。
 - 镜像删除、排除规则、失败状态、日志查看/清空。
+- 逐文件同步日志：复制、删除、目录/链接变更均记录，且同步摘要包含复制/删除/其他变更数量。
 - 多任务并行、单任务失败隔离。
 - 服务停止后 worker 与 inotify 子进程正常清理。
 
