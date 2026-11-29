@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: luci-app-realsync 1.0.5\n"
+"Project-Id-Version: luci-app-realsync 1.0.6\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-29 13:30+0800\n"
 "PO-Revision-Date: 2026-11-29 13:30+0800\n"
@@ -62,6 +62,9 @@ msgstr "日志达到此大小时轮转一次。"
 
 msgid "Synchronization tasks"
 msgstr "同步任务"
+
+msgid "Add task"
+msgstr "添加任务"
 
 msgid "Task enabled"
 msgstr "启用任务"

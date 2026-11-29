@@ -1,0 +1,12 @@
+# Local build output
+dist/
+*.ipk
+*.sha256
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db

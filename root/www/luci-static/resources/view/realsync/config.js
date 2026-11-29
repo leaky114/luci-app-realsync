@@ -59,22 +59,33 @@ return view.extend({
 		/*
 		 * Synchronization tasks
 		 */
-		s = m.section(form.TypedSection, 'task', _('Synchronization tasks'));
-		s.anonymous = false;
+		/*
+		 * Task list: a table with one row per task.  The first eight options
+		 * are visible inline; schedule details and advanced options open in
+		 * the row's "More" dialog.
+		 */
+		s = m.section(form.GridSection, 'task', _('Synchronization tasks'));
+		s.anonymous = true;
 		s.addremove = true;
+		s.nodescriptions = true;
+		s.max_cols = 8;
+		s.addbtntitle = _('Add task');
 
 		o = s.option(form.Flag, 'enabled', _('Task enabled'));
 		o.default = '1';
 		o.rmempty = false;
+		o.editable = true;
 
 		o = s.option(form.Value, 'task_name', _('Task name'),
 			_('A descriptive name used in status and log messages.'));
 		o.rmempty = false;
+		o.editable = true;
 
 		o = s.option(form.Value, 'source_dir', _('Source directory'),
 			_('Absolute path. The contents of this directory are copied.'));
 		o.placeholder = '/mnt/data';
 		o.rmempty = false;
+		o.editable = true;
 		o.validate = function(section_id, value) {
 			if (value == null || value === '')
 				return _('Please enter a source directory.');
@@ -87,6 +98,7 @@ return view.extend({
 			_('Absolute path. It is created automatically when missing.'));
 		o.placeholder = '/mnt/backup/data';
 		o.rmempty = false;
+		o.editable = true;
 		o.validate = function(section_id, value) {
 			if (value == null || value === '')
 				return _('Please enter a destination directory.');
@@ -103,12 +115,64 @@ return view.extend({
 		o.value('manual', _('Manual only'));
 		o.default = 'interval';
 		o.rmempty = false;
+		o.editable = true;
+		o.textvalue = function(section_id) {
+			var labels = {
+				interval: _('Fixed interval'),
+				daily: _('Daily'),
+				weekly: _('Weekly'),
+				realtime: _('Real-time (inotify)'),
+				manual: _('Manual only')
+			};
+			var value = this.cfgvalue(section_id);
+			return labels[value] || value || '—';
+		};
 
+		o = s.option(form.ListValue, 'existing_files', _('If a destination file already exists'),
+			_('Choose whether files that already exist in the destination are overwritten or skipped. New files are copied in both modes.'));
+		o.value('overwrite', _('Overwrite / update'));
+		o.value('skip', _('Skip existing files'));
+		o.default = 'overwrite';
+		o.rmempty = false;
+		o.editable = true;
+		o.textvalue = function(section_id) {
+			var labels = {
+				overwrite: _('Overwrite / update'),
+				skip: _('Skip existing files')
+			};
+			var value = this.cfgvalue(section_id);
+			return labels[value] || value || '—';
+		};
+
+		o = s.option(form.ListValue, 'compare_method', _('File comparison method'),
+			_('Only files with the same name are compared. Choose how to decide whether they are identical. With "Skip existing files" selected above, existing files are always skipped.'));
+		o.value('size', _('Size'));
+		o.value('size_time', _('Size + time'));
+		o.default = 'size_time';
+		o.rmempty = false;
+		o.editable = true;
+		o.textvalue = function(section_id) {
+			var labels = {
+				size: _('Size'),
+				size_time: _('Size + time')
+			};
+			var value = this.cfgvalue(section_id);
+			return labels[value] || value || '—';
+		};
+
+		o = s.option(form.Flag, 'delete_files', _('Mirror deletions'),
+			_('Delete files in the destination that no longer exist in the source. Use with care.'));
+		o.default = '0';
+		o.rmempty = false;
+		o.editable = true;
+
+		/* Advanced options, shown in the row "More" dialog. */
 		o = s.option(form.Value, 'interval_minutes', _('Interval (minutes)'),
 			_('How often the synchronization runs.'));
 		o.datatype = 'uinteger';
 		o.default = '60';
 		o.placeholder = '60';
+		o.modalonly = true;
 		o.depends('schedule_type', 'interval');
 		o.validate = function(section_id, value) {
 			var n = parseInt(value, 10);
@@ -121,6 +185,7 @@ return view.extend({
 			_('Local time in 24-hour HH:MM format.'));
 		o.default = '03:00';
 		o.placeholder = '03:00';
+		o.modalonly = true;
 		o.depends('schedule_type', 'daily');
 		o.depends('schedule_type', 'weekly');
 		o.validate = function(section_id, value) {
@@ -139,6 +204,7 @@ return view.extend({
 		o.value('6', _('Saturday'));
 		o.value('7', _('Sunday'));
 		o.default = '1,2,3,4,5';
+		o.modalonly = true;
 		o.depends('schedule_type', 'weekly');
 		o.cfgvalue = function(section_id) {
 			var value = this.super('cfgvalue', [section_id]) || '1,2,3,4,5';
@@ -153,6 +219,7 @@ return view.extend({
 		o.datatype = 'uinteger';
 		o.default = '3';
 		o.placeholder = '3';
+		o.modalonly = true;
 		o.depends('schedule_type', 'realtime');
 		o.validate = function(section_id, value) {
 			var n = parseInt(value, 10);
@@ -165,53 +232,20 @@ return view.extend({
 			_('Perform an initial full synchronization immediately after the worker starts.'));
 		o.default = '1';
 		o.rmempty = false;
+		o.modalonly = true;
 		o.depends('schedule_type', 'interval');
 		o.depends('schedule_type', 'daily');
 		o.depends('schedule_type', 'weekly');
 		o.depends('schedule_type', 'realtime');
-
-		o = s.option(form.Flag, 'delete_files', _('Mirror deletions'),
-			_('Delete files in the destination that no longer exist in the source. Use with care.'));
-		o.default = '0';
-		o.rmempty = false;
-
-		o = s.option(form.ListValue, 'existing_files', _('If a destination file already exists'),
-			_('Choose whether files that already exist in the destination are overwritten or skipped. New files are copied in both modes.'));
-		o.value('overwrite', _('Overwrite / update'));
-		o.value('skip', _('Skip existing files'));
-		o.default = 'overwrite';
-		o.rmempty = false;
-
-		o = s.option(form.ListValue, 'compare_method', _('File comparison method'),
-			_('Only files with the same name are compared. Choose how to decide whether they are identical. With "Skip existing files" selected above, existing files are always skipped.'));
-		o.value('size', _('Size'));
-		o.value('size_time', _('Size + time'));
-		o.default = 'size_time';
-		o.rmempty = false;
-		o.depends('existing_files', 'overwrite');
 
 		o = s.option(form.TextValue, 'exclude', _('Exclude patterns'),
 			_('Optional comma-separated rsync exclude patterns, for example: *.tmp, cache/, .git/'));
 		o.rows = 3;
 		o.placeholder = '*.tmp, cache/, .git/';
 		o.rmempty = true;
+		o.modalonly = true;
 
-		return m.render().then(function(node) {
-			// TypedSection headings default to the UCI section name.  Replace
-			// them with the user supplied task name for a friendlier form.
-			var nodes = node.querySelectorAll('#cbi-realsync-task > .cbi-section-node');
-			for (var i = 0; i < nodes.length; i++) {
-				var section = nodes[i];
-				var heading = section.previousElementSibling;
-				var section_id = section.getAttribute('data-section-id');
-				var name = uci.get('realsync', section_id, 'task_name');
-
-				if (heading && heading.tagName === 'H3' && name)
-					heading.textContent = name;
-			}
-
-			return node;
-		});
+		return m.render();
 	},
 
 	/*
