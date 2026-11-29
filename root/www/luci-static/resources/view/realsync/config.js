@@ -184,8 +184,8 @@ return view.extend({
 
 		o = s.option(form.ListValue, 'compare_method', _('File comparison method'),
 			_('Only files with the same name are compared. Choose how to decide whether they are identical. With "Skip existing files" selected above, existing files are always skipped.'));
-		o.value('size', _('File name + size'));
-		o.value('size_time', _('File name + size + modification time'));
+		o.value('size', _('Size'));
+		o.value('size_time', _('Size + time'));
 		o.default = 'size_time';
 		o.rmempty = false;
 		o.depends('existing_files', 'overwrite');
