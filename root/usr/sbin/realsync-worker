@@ -1,0 +1,703 @@
+#!/bin/sh
+#
+# realsync-worker - per-task scheduler and rsync worker
+#
+# Called by /etc/init.d/realsync as:  realsync-worker <uci-section>
+#
+# It keeps running under procd, performs an optional initial sync, then
+# executes the configured schedule.  Manual tasks wait for a trigger file or
+# SIGUSR1 from the LuCI/rpcd backend; real-time tasks are woken the same way.
+#
+# This file is part of luci-app-realsync.
+
+. /lib/functions.sh
+
+TASK="${1:-}"
+if [ -z "$TASK" ]; then
+	echo "usage: $0 <task-section>" >&2
+	exit 1
+fi
+
+LOG_FILE="${REALSYNC_LOG_FILE:-/var/log/realsync.log}"
+STATE_DIR="/var/run/realsync"
+LOCK_DIR="/var/lock"
+
+TASK_NAME="$TASK"
+SOURCE_DIR=""
+DEST_DIR=""
+DELETE_FILES=0
+EXISTING_FILES="overwrite"
+COMPARE_METHOD="size_time"
+EXCLUDE=""
+SCHEDULE_TYPE="interval"
+INTERVAL_MINUTES=60
+DAILY_TIME="03:00"
+WEEKDAYS="1,2,3,4,5"
+RUN_ON_START=1
+DEBOUNCE=3
+LOG_LEVEL="info"
+MAX_LOG_SIZE=10485760
+LOG_CHECK_COUNT=0
+RSYNC_OUT=""
+
+STATE="starting"
+LAST_START=0
+LAST_END=0
+LAST_EXIT=""
+LAST_RESULT=""
+LAST_MESSAGE=""
+NEXT_RUN=0
+LAST_WRITTEN_STATE=""
+LAST_WRITTEN_NEXT=""
+INOTIFY_PID=""
+SLEEP_PID=""
+FORCE_SYNC=0
+
+mkdir -p "$STATE_DIR" "$LOCK_DIR" 2>/dev/null
+
+# ---------------------------------------------------------------------------
+# logging
+# ---------------------------------------------------------------------------
+
+log_level_num() {
+	case "$1" in
+		error) echo 1 ;;
+		warn)  echo 2 ;;
+		info)  echo 3 ;;
+		debug) echo 4 ;;
+		*)     echo 3 ;;
+	esac
+}
+
+rotate_log() {
+	[ -f "$LOG_FILE" ] || return 0
+	local size
+	size=$(wc -c < "$LOG_FILE" 2>/dev/null)
+	[ -n "$size" ] || return 0
+	if [ "$size" -ge "$MAX_LOG_SIZE" ] 2>/dev/null; then
+		mv -f "$LOG_FILE" "$LOG_FILE.1" 2>/dev/null
+		: > "$LOG_FILE"
+	fi
+}
+
+log() {
+	local level="$1"
+	shift
+	local priority maxpriority
+	priority=$(log_level_num "$level")
+	maxpriority=$(log_level_num "$LOG_LEVEL")
+	[ "$priority" -le "$maxpriority" ] || return 0
+
+	local msg
+	msg=$(printf '%s' "$*" | tr '\r\n' '  ' | cut -c1-2000)
+	mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null
+	printf '[%s] [%s] [%s] %s\n' "$(date '+%F %T')" "$level" "$TASK_NAME" "$msg" >> "$LOG_FILE"
+
+	# Checking the size for every itemized file would fork `wc` thousands of
+	# times.  A 50-line interval keeps rotation close enough without the cost.
+	LOG_CHECK_COUNT=$((LOG_CHECK_COUNT + 1))
+	if [ "$LOG_CHECK_COUNT" -ge 50 ]; then
+		LOG_CHECK_COUNT=0
+		rotate_log
+	fi
+}
+
+# ---------------------------------------------------------------------------
+# runtime state
+# ---------------------------------------------------------------------------
+
+state_value() {
+	printf '%s' "$1" | tr '\r\n' '  ' | cut -c1-800
+}
+
+write_state() {
+	local tmp="$STATE_DIR/${TASK}.status.$$"
+	{
+		printf 'state=%s\n' "$(state_value "$STATE")"
+		printf 'worker_pid=%s\n' "$$"
+		printf 'last_start=%s\n' "$LAST_START"
+		printf 'last_end=%s\n' "$LAST_END"
+		printf 'last_exit=%s\n' "$(state_value "$LAST_EXIT")"
+		printf 'last_result=%s\n' "$(state_value "$LAST_RESULT")"
+		printf 'last_message=%s\n' "$(state_value "$LAST_MESSAGE")"
+		printf 'next_run=%s\n' "$NEXT_RUN"
+	} > "$tmp" 2>/dev/null && mv -f "$tmp" "$STATE_DIR/${TASK}.status"
+	LAST_WRITTEN_STATE="$STATE"
+	LAST_WRITTEN_NEXT="$NEXT_RUN"
+}
+
+write_waiting() {
+	local new_state="$1"
+	local new_next="${2:-0}"
+	[ "$new_state" = "$LAST_WRITTEN_STATE" ] && [ "$new_next" = "$LAST_WRITTEN_NEXT" ] && return 0
+	STATE="$new_state"
+	NEXT_RUN="$new_next"
+	write_state
+}
+
+take_trigger() {
+	if [ -f "$STATE_DIR/${TASK}.trigger" ]; then
+		rm -f "$STATE_DIR/${TASK}.trigger"
+		return 0
+	fi
+	return 1
+}
+
+# A plain `sleep` is not interrupted by a shell signal until the child exits.
+# Running it in the background and using the wait builtin makes SIGUSR1 take
+# effect immediately, which is what makes "Sync now" responsive.
+interruptible_sleep() {
+	sleep "$1" &
+	SLEEP_PID=$!
+	wait "$SLEEP_PID" 2>/dev/null
+	kill "$SLEEP_PID" 2>/dev/null
+	wait "$SLEEP_PID" 2>/dev/null
+	SLEEP_PID=""
+}
+
+# ---------------------------------------------------------------------------
+# configuration
+# ---------------------------------------------------------------------------
+
+load_config() {
+	config_load realsync
+
+	config_get LOG_LEVEL settings log_level "info"
+	config_get MAX_LOG_SIZE settings max_log_size "10485760"
+	case "$LOG_LEVEL" in
+		error|warn|info|debug) ;;
+		*) LOG_LEVEL="info" ;;
+	esac
+	case "$MAX_LOG_SIZE" in
+		''|*[!0-9]*) MAX_LOG_SIZE=10485760 ;;
+	esac
+	[ "$MAX_LOG_SIZE" -ge 65536 ] 2>/dev/null || MAX_LOG_SIZE=10485760
+
+	config_get TASK_NAME "$TASK" task_name "$TASK"
+	[ -n "$TASK_NAME" ] || TASK_NAME="$TASK"
+	config_get SOURCE_DIR "$TASK" source_dir ""
+	config_get DEST_DIR "$TASK" dest_dir ""
+	config_get_bool DELETE_FILES "$TASK" delete_files 0
+	config_get EXISTING_FILES "$TASK" existing_files "overwrite"
+	config_get COMPARE_METHOD "$TASK" compare_method "size_time"
+	config_get EXCLUDE "$TASK" exclude ""
+	config_get SCHEDULE_TYPE "$TASK" schedule_type "interval"
+	config_get INTERVAL_MINUTES "$TASK" interval_minutes "60"
+	config_get DAILY_TIME "$TASK" daily_time "03:00"
+	config_get WEEKDAYS "$TASK" weekdays "1,2,3,4,5"
+	config_get_bool RUN_ON_START "$TASK" run_on_start 1
+	config_get DEBOUNCE "$TASK" realtime_debounce "3"
+
+	case "$SCHEDULE_TYPE" in
+		manual|interval|daily|weekly|realtime) ;;
+		*) SCHEDULE_TYPE="interval" ;;
+	esac
+
+	case "$EXISTING_FILES" in
+		overwrite|skip) ;;
+		*) EXISTING_FILES="overwrite" ;;
+	esac
+
+	case "$COMPARE_METHOD" in
+		size|size_time) ;;
+		*) COMPARE_METHOD="size_time" ;;
+	esac
+
+	case "$INTERVAL_MINUTES" in
+		''|*[!0-9]*) INTERVAL_MINUTES=60 ;;
+	esac
+	[ "$INTERVAL_MINUTES" -ge 1 ] 2>/dev/null || INTERVAL_MINUTES=60
+	[ "$INTERVAL_MINUTES" -le 525600 ] 2>/dev/null || INTERVAL_MINUTES=525600
+
+	case "$DAILY_TIME" in
+		[01][0-9]:[0-5][0-9]|2[0-3]:[0-5][0-9]) ;;
+		*) DAILY_TIME="03:00" ;;
+	esac
+	case "$DEBOUNCE" in
+		''|*[!0-9]*) DEBOUNCE=3 ;;
+	esac
+	[ "$DEBOUNCE" -ge 1 ] 2>/dev/null || DEBOUNCE=1
+	[ "$DEBOUNCE" -le 60 ] 2>/dev/null || DEBOUNCE=60
+
+	# Normalize the weekday list to a comma separated set of ISO weekdays.
+	local normalized="" d
+	OLD_IFS="$IFS"
+	IFS=','
+	for d in $WEEKDAYS; do
+		case "$d" in
+			1|2|3|4|5|6|7) normalized="${normalized:+$normalized,}$d" ;;
+		esac
+	done
+	IFS="$OLD_IFS"
+	WEEKDAYS="${normalized:-1,2,3,4,5}"
+
+	if [ -z "$SOURCE_DIR" ] || [ -z "$DEST_DIR" ]; then
+		log "error" "任务配置缺少源目录或目标目录，worker 退出。"
+		STATE="failed"
+		LAST_RESULT="failed"
+		LAST_MESSAGE="任务未配置源目录或目标目录"
+		LAST_END=$(date +%s)
+		write_state
+		exit 1
+	fi
+}
+
+# ---------------------------------------------------------------------------
+# rsync
+# ---------------------------------------------------------------------------
+
+PATH_ERROR=""
+
+check_paths() {
+	PATH_ERROR=""
+	if [ ! -d "$SOURCE_DIR" ]; then
+		PATH_ERROR="源目录不存在: $SOURCE_DIR"
+		return 1
+	fi
+	if [ ! -r "$SOURCE_DIR" ]; then
+		PATH_ERROR="源目录不可读: $SOURCE_DIR"
+		return 1
+	fi
+	if ! mkdir -p "$DEST_DIR" 2>/dev/null; then
+		PATH_ERROR="无法创建目标目录: $DEST_DIR"
+		return 1
+	fi
+	if [ ! -w "$DEST_DIR" ]; then
+		PATH_ERROR="目标目录不可写: $DEST_DIR"
+		return 1
+	fi
+
+	local src dst
+	src=$(cd "$SOURCE_DIR" 2>/dev/null && pwd -P)
+	dst=$(cd "$DEST_DIR" 2>/dev/null && pwd -P)
+	if [ -z "$src" ] || [ -z "$dst" ]; then
+		PATH_ERROR="无法解析源目录或目标目录的绝对路径"
+		return 1
+	fi
+	if [ "$src" = "$dst" ]; then
+		PATH_ERROR="源目录和目标目录不能相同"
+		return 1
+	fi
+	case "$dst/" in
+		"$src/"*)
+			PATH_ERROR="目标目录不能位于源目录内部"
+			return 1
+			;;
+	esac
+	case "$src/" in
+		"$dst/"*)
+			PATH_ERROR="源目录不能位于目标目录内部"
+			return 1
+			;;
+	esac
+	return 0
+}
+
+do_sync() {
+	local start end rc summary elapsed pattern
+	local copied=0 deleted=0 changed=0
+	local line code path other_output=""
+
+	start=$(date +%s)
+
+	if ! check_paths; then
+		LAST_START="$start"
+		LAST_END=$(date +%s)
+		LAST_RESULT="failed"
+		LAST_EXIT="1"
+		LAST_MESSAGE="$PATH_ERROR"
+		STATE="failed"
+		write_state
+		log "error" "$PATH_ERROR"
+		return 1
+	fi
+
+	if ! command -v rsync >/dev/null 2>&1; then
+		LAST_START="$start"
+		LAST_END=$(date +%s)
+		LAST_RESULT="failed"
+		LAST_EXIT="127"
+		LAST_MESSAGE="未安装 rsync"
+		STATE="failed"
+		write_state
+		log "error" "未找到 rsync，请先安装 rsync 软件包。"
+		return 1
+	fi
+
+	exec 9>"$LOCK_DIR/realsync-${TASK}.lock"
+	if command -v flock >/dev/null 2>&1; then
+		if ! flock -n 9; then
+			log "warn" "上一次同步仍在运行，跳过本次触发。"
+			exec 9>&-
+			return 2
+		fi
+	fi
+
+	STATE="running"
+	LAST_START="$start"
+	LAST_RESULT="running"
+	LAST_EXIT=""
+	LAST_MESSAGE="正在同步"
+	write_state
+	case "$COMPARE_METHOD" in
+		size) COMPARE_LABEL="大小" ;;
+		*) COMPARE_LABEL="大小+时间" ;;
+	esac
+	log "info" "开始同步: $SOURCE_DIR/ -> $DEST_DIR/$( [ "$DELETE_FILES" = "1" ] && printf ' (镜像删除)' )$( [ "$EXISTING_FILES" = "skip" ] && printf ' (跳过已存在文件)' ) (对比: ${COMPARE_LABEL})"
+
+	set -- -a --itemize-changes
+	[ "$DELETE_FILES" = "1" ] && set -- "$@" --delete
+
+	# Comparison modes map to rsync's quick-check behaviour:
+	#   size      -> same name + same size counts as identical (--size-only)
+	#   size_time -> rsync default (name + size + mtime)
+	# The skip policy always wins, regardless of the comparison mode.
+	if [ "$EXISTING_FILES" = "skip" ]; then
+		set -- "$@" --ignore-existing
+	elif [ "$COMPARE_METHOD" = "size" ]; then
+		set -- "$@" --size-only
+	fi
+	[ -n "$EXCLUDE" ] && {
+		OLD_IFS="$IFS"
+		IFS=','
+		for pattern in $EXCLUDE; do
+			pattern=$(printf '%s' "$pattern" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+			[ -n "$pattern" ] && set -- "$@" "--exclude=$pattern"
+		done
+		IFS="$OLD_IFS"
+	}
+
+	RSYNC_OUT="$STATE_DIR/${TASK}.rsync.$$"
+	rsync "$@" "$SOURCE_DIR/" "$DEST_DIR/" > "$RSYNC_OUT" 2>&1
+	rc=$?
+	end=$(date +%s)
+	elapsed=$((end - start))
+	[ "$elapsed" -lt 0 ] && elapsed=0
+
+	# `--itemize-changes` prints one line per changed item.  Log each one with
+	# a human readable action instead of only writing the final summary.
+	while IFS= read -r line; do
+		[ -n "$line" ] || continue
+
+		case "$line" in
+			'*deleting '*)
+				path=$(printf '%s' "$line" | sed 's/^\*deleting[[:space:]]*//')
+				deleted=$((deleted + 1))
+				log "info" "删除文件: ${path}"
+				;;
+			*)
+				code=${line%% *}
+				path=${line#* }
+
+				case "$code" in
+					'>f'*|'<f'*|'cf'*)
+						copied=$((copied + 1))
+						log "info" "复制文件: ${path}"
+						;;
+					'>d'*|'<d'*|'cd'*)
+						changed=$((changed + 1))
+						log "debug" "创建目录: ${path}"
+						;;
+					'cL'*|'>L'*|'<L'*)
+						changed=$((changed + 1))
+						log "info" "创建链接: ${path}"
+						;;
+					'hf'*|'.f'*)
+						changed=$((changed + 1))
+						log "info" "更新文件属性: ${path}"
+						;;
+					'.d'*)
+						# Directory timestamps change frequently and are not
+						# interesting in the default info-level log.
+						log "debug" "更新目录属性: ${path}"
+						;;
+					*)
+						# Ignore rsync's informational preamble and transfer
+						# statistics; keep real error output for the failure log.
+						case "$line" in
+							'sending incremental file list'|'sent '*|'total size is '*|'Number of '*)
+								;;
+							*)
+								other_output="${other_output}${line}
+"
+								;;
+						esac
+						;;
+				esac
+				;;
+		esac
+	done < "$RSYNC_OUT"
+	rm -f "$RSYNC_OUT"
+	RSYNC_OUT=""
+
+	LAST_END="$end"
+	LAST_EXIT="$rc"
+	if [ "$rc" -eq 0 ]; then
+		STATE="success"
+		LAST_RESULT="success"
+		LAST_MESSAGE="同步完成，耗时 ${elapsed} 秒；复制 ${copied} 个文件，删除 ${deleted} 个，其他变更 ${changed} 个"
+		log "info" "$LAST_MESSAGE。"
+	else
+		summary=$(printf '%s' "$other_output" | tail -n 4 | tr '\r\n' '  ' | cut -c1-500)
+		[ -n "$summary" ] || summary="rsync 无输出"
+		STATE="failed"
+		LAST_RESULT="failed"
+		LAST_MESSAGE="rsync 返回 ${rc}：${summary}"
+		log "error" "同步失败，rsync 返回 ${rc}。${summary}"
+	fi
+	write_state
+
+	exec 9>&-
+	return "$rc"
+}
+
+# ---------------------------------------------------------------------------
+# schedule calculation
+# ---------------------------------------------------------------------------
+
+compute_next() {
+	local now d hh mm target i t wd
+
+	now=$(date +%s)
+	hh=${DAILY_TIME%:*}
+	mm=${DAILY_TIME#*:}
+	# BusyBox ash does not support the 10# base prefix.
+	hh=${hh#0}
+	mm=${mm#0}
+	[ -n "$hh" ] || hh=0
+	[ -n "$mm" ] || mm=0
+	hh=$((hh + 0))
+	mm=$((mm + 0))
+
+	case "$SCHEDULE_TYPE" in
+		interval)
+			echo $((now + INTERVAL_MINUTES * 60))
+			;;
+		daily)
+			d=$(date -d "@$now" '+%F')
+			target=$(date -d "$d $hh:$mm:00" '+%s' 2>/dev/null)
+			if [ -z "$target" ] || [ "$target" -le "$now" ]; then
+				d=$(date -d "@$((now + 86400))" '+%F')
+				target=$(date -d "$d $hh:$mm:00" '+%s' 2>/dev/null)
+			fi
+			echo "${target:-0}"
+			;;
+		weekly)
+			i=0
+			while [ "$i" -le 7 ]; do
+				t=$((now + i * 86400))
+				wd=$(date -d "@$t" '+%u')
+				case ",$WEEKDAYS," in
+					*",$wd,"*)
+						d=$(date -d "@$t" '+%F')
+						target=$(date -d "$d $hh:$mm:00" '+%s' 2>/dev/null)
+						if [ -n "$target" ] && [ "$target" -gt "$now" ]; then
+							echo "$target"
+							return 0
+						fi
+						;;
+				esac
+				i=$((i + 1))
+			done
+			echo 0
+			;;
+		*)
+			echo 0
+			;;
+	esac
+}
+
+# ---------------------------------------------------------------------------
+# real-time mode
+# ---------------------------------------------------------------------------
+
+watch_realtime() {
+	local line fifo="$STATE_DIR/${TASK}.events"
+
+	if ! command -v inotifywait >/dev/null 2>&1; then
+		STATE="failed"
+		LAST_RESULT="failed"
+		LAST_EXIT="127"
+		LAST_MESSAGE="未安装 inotifywait，无法启用实时同步"
+		NEXT_RUN=0
+		write_state
+		log "error" "未安装 inotifywait，实时同步不可用；请安装 inotifywait 软件包或改用定时同步。"
+		while true; do sleep 60; done
+	fi
+
+	if [ "$RUN_ON_START" = "1" ]; then
+		do_sync
+	fi
+	STATE="watching"
+	LAST_MESSAGE="正在监听文件变化"
+	NEXT_RUN=0
+	write_state
+
+	while true; do
+		rm -f "$fifo"
+		if ! mkfifo "$fifo" 2>/dev/null; then
+			log "error" "无法创建 inotify 事件管道: $fifo"
+			sleep 10
+			continue
+		fi
+
+		log "info" "启动 inotifywait 实时监听: $SOURCE_DIR"
+		inotifywait -m -q -r -e modify,create,delete,move --format '%w %e %f' "$SOURCE_DIR" > "$fifo" 2>>"$LOG_FILE" &
+		INOTIFY_PID=$!
+
+		while true; do
+			if [ "$FORCE_SYNC" = "1" ]; then
+				FORCE_SYNC=0
+				log "info" "收到手动同步请求。"
+				do_sync
+				STATE="watching"
+				LAST_MESSAGE="正在监听文件变化"
+				NEXT_RUN=0
+				write_state
+				continue
+			fi
+
+			if IFS= read -r line < "$fifo"; then
+				log "info" "检测到文件变化: $line"
+				sleep "$DEBOUNCE"
+				do_sync
+				STATE="watching"
+				LAST_MESSAGE="正在监听文件变化"
+				NEXT_RUN=0
+				write_state
+			else
+				# A USR1 signal interrupts read(2); the trap sets the force
+				# flag and the next loop iteration performs the sync.  A real
+				# inotifywait exit is detected via the child process.
+				if ! kill -0 "$INOTIFY_PID" 2>/dev/null; then
+					break
+				fi
+			fi
+		done
+
+		kill "$INOTIFY_PID" 2>/dev/null
+		wait "$INOTIFY_PID" 2>/dev/null
+		INOTIFY_PID=""
+		rm -f "$fifo"
+
+		STATE="failed"
+		LAST_RESULT="failed"
+		LAST_MESSAGE="inotifywait 意外退出，正在重试"
+		write_state
+		log "warn" "inotifywait 意外退出，5 秒后重新启动。"
+		sleep 5
+		STATE="watching"
+		LAST_MESSAGE="正在监听文件变化"
+		write_state
+	done
+}
+
+# ---------------------------------------------------------------------------
+# main
+# ---------------------------------------------------------------------------
+
+on_term() {
+	log "info" "收到停止信号，worker 退出。"
+	if [ -n "$INOTIFY_PID" ]; then
+		kill "$INOTIFY_PID" 2>/dev/null
+		wait "$INOTIFY_PID" 2>/dev/null
+		INOTIFY_PID=""
+	fi
+	if [ -n "$SLEEP_PID" ]; then
+		kill "$SLEEP_PID" 2>/dev/null
+		wait "$SLEEP_PID" 2>/dev/null
+		SLEEP_PID=""
+	fi
+	[ -n "$RSYNC_OUT" ] && rm -f "$RSYNC_OUT"
+	RSYNC_OUT=""
+	rm -f "$STATE_DIR/${TASK}.events"
+	STATE="stopped"
+	LAST_MESSAGE="服务已停止"
+	write_state
+	exit 0
+}
+
+on_usr1() {
+	FORCE_SYNC=1
+}
+
+trap on_term TERM INT
+trap on_usr1 USR1
+
+load_config
+rotate_log
+log "info" "worker 启动，调度模式: $SCHEDULE_TYPE"
+
+case "$SCHEDULE_TYPE" in
+	manual)
+		# "Manual only" must never synchronize on its own.
+		NEXT_RUN=0
+		STATE="waiting"
+		LAST_MESSAGE="${LAST_MESSAGE:-等待手动同步}"
+		write_state
+		while true; do
+			if [ "$FORCE_SYNC" = "1" ] || take_trigger; then
+				FORCE_SYNC=0
+				log "info" "收到手动同步请求。"
+				do_sync
+				STATE="waiting"
+				LAST_MESSAGE="${LAST_MESSAGE:-等待手动同步}"
+				NEXT_RUN=0
+				write_state
+			fi
+			interruptible_sleep 30
+		done
+		;;
+
+	realtime)
+		watch_realtime
+		;;
+
+	interval|daily|weekly)
+		if [ "$RUN_ON_START" = "1" ]; then
+			do_sync
+		fi
+		NEXT_RUN=$(compute_next)
+		STATE="waiting"
+		write_state
+
+		while true; do
+			now=$(date +%s)
+
+			if [ "$FORCE_SYNC" = "1" ] || take_trigger; then
+				FORCE_SYNC=0
+				log "info" "收到手动同步请求。"
+				do_sync
+				NEXT_RUN=$(compute_next)
+			elif [ "$NEXT_RUN" -gt 0 ] 2>/dev/null && [ "$now" -ge "$NEXT_RUN" ]; then
+				do_sync
+				NEXT_RUN=$(compute_next)
+			fi
+
+			if [ "$NEXT_RUN" -le 0 ] 2>/dev/null; then
+				sleep 60
+				NEXT_RUN=$(compute_next)
+				continue
+			fi
+
+			STATE="waiting"
+			write_waiting "$STATE" "$NEXT_RUN"
+
+			now=$(date +%s)
+			delta=$((NEXT_RUN - now))
+			# A SIGUSR1 from the web UI interrupts this sleep immediately.
+			[ "$delta" -gt 30 ] && delta=30
+			[ "$delta" -lt 1 ] && delta=1
+			interruptible_sleep "$delta"
+		done
+		;;
+
+	*)
+		log "error" "未知调度模式: $SCHEDULE_TYPE"
+		STATE="failed"
+		LAST_RESULT="failed"
+		LAST_MESSAGE="未知调度模式"
+		write_state
+		while true; do sleep 60; done
+		;;
+esac

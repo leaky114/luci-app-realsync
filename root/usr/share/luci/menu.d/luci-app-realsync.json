@@ -1,0 +1,31 @@
+{
+	"admin/services/realsync": {
+		"title": "Realsync",
+		"order": 55,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-realsync" ],
+			"uci": { "realsync": true }
+		}
+	},
+
+	"admin/services/realsync/config": {
+		"title": "Realsync settings",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "realsync/config"
+		}
+	},
+
+	"admin/services/realsync/status": {
+		"title": "Realsync status",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "realsync/status"
+		}
+	}
+}

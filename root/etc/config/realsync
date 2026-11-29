@@ -1,0 +1,4 @@
+config globals 'settings'
+	option enabled '1'
+	option log_level 'info'
+	option max_log_size '10485760'

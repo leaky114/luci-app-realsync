@@ -1,0 +1,361 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-realsync 1.0.5\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-29 13:30+0800\n"
+"PO-Revision-Date: 2026-11-29 13:30+0800\n"
+"Last-Translator: Realsync contributors\n"
+"Language-Team: Chinese (Simplified)\n"
+"Language: zh_Hans\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Realsync"
+msgstr "Realsync"
+
+msgid "Realsync settings"
+msgstr "Realsync 设置"
+
+msgid "Realsync status"
+msgstr "Realsync 状态"
+
+msgid "Realsync data synchronization"
+msgstr "Realsync 数据同步"
+
+msgid "Keep local directories in sync with rsync. Tasks can run on a fixed interval, at a daily or weekly time, in real time using inotify, or only when triggered manually."
+msgstr "使用 rsync 保持本地目录同步。任务可以按固定间隔、每日/每周定时、inotify 实时运行，也可以仅手动触发。"
+
+msgid "Global settings"
+msgstr "全局设置"
+
+msgid "Enable service"
+msgstr "启用服务"
+
+msgid "When disabled, no synchronization worker is started."
+msgstr "禁用后不会启动任何同步进程。"
+
+msgid "Log level"
+msgstr "日志级别"
+
+msgid "Messages below this level are not written to the log."
+msgstr "低于此级别的日志不会写入日志文件。"
+
+msgid "Error"
+msgstr "错误"
+
+msgid "Warning"
+msgstr "警告"
+
+msgid "Information"
+msgstr "信息"
+
+msgid "Debug"
+msgstr "调试"
+
+msgid "Maximum log size (bytes)"
+msgstr "日志最大大小（字节）"
+
+msgid "The log is rotated once when it reaches this size."
+msgstr "日志达到此大小时轮转一次。"
+
+msgid "Synchronization tasks"
+msgstr "同步任务"
+
+msgid "Task enabled"
+msgstr "启用任务"
+
+msgid "Task name"
+msgstr "任务名称"
+
+msgid "A descriptive name used in status and log messages."
+msgstr "用于状态和日志显示的名称。"
+
+msgid "Source directory"
+msgstr "源目录"
+
+msgid "Absolute path. The contents of this directory are copied."
+msgstr "绝对路径，将复制该目录中的内容。"
+
+msgid "Please enter a source directory."
+msgstr "请输入源目录。"
+
+msgid "Destination directory"
+msgstr "目标目录"
+
+msgid "Absolute path. It is created automatically when missing."
+msgstr "绝对路径，目录不存在时会自动创建。"
+
+msgid "Please enter a destination directory."
+msgstr "请输入目标目录。"
+
+msgid "The path must be absolute and start with \"/\"."
+msgstr "路径必须是绝对路径，并以“/”开头。"
+
+msgid "Synchronization schedule"
+msgstr "同步计划"
+
+msgid "Fixed interval"
+msgstr "固定间隔"
+
+msgid "Daily"
+msgstr "每天"
+
+msgid "Weekly"
+msgstr "每周"
+
+msgid "Real-time (inotify)"
+msgstr "实时同步（inotify）"
+
+msgid "Manual only"
+msgstr "仅手动"
+
+msgid "Interval (minutes)"
+msgstr "间隔（分钟）"
+
+msgid "How often the synchronization runs."
+msgstr "每隔多久执行一次同步。"
+
+msgid "The interval must be at least 1 minute."
+msgstr "间隔至少为 1 分钟。"
+
+msgid "Time of day"
+msgstr "执行时间"
+
+msgid "Local time in 24-hour HH:MM format."
+msgstr "本地时间，24 小时制 HH:MM。"
+
+msgid "Enter a valid time in HH:MM format, for example 03:30."
+msgstr "请输入有效时间，格式为 HH:MM，例如 03:30。"
+
+msgid "Weekdays"
+msgstr "星期"
+
+msgid "The task runs on the selected days of the week."
+msgstr "任务在选中的星期执行。"
+
+msgid "Monday"
+msgstr "周一"
+
+msgid "Tuesday"
+msgstr "周二"
+
+msgid "Wednesday"
+msgstr "周三"
+
+msgid "Thursday"
+msgstr "周四"
+
+msgid "Friday"
+msgstr "周五"
+
+msgid "Saturday"
+msgstr "周六"
+
+msgid "Sunday"
+msgstr "周日"
+
+msgid "Real-time debounce (seconds)"
+msgstr "实时防抖（秒）"
+
+msgid "Wait this long after a file change before starting rsync."
+msgstr "文件变化后等待多久再启动 rsync。"
+
+msgid "The debounce value must be between 1 and 60 seconds."
+msgstr "防抖时间必须在 1 到 60 秒之间。"
+
+msgid "Run once when the service starts"
+msgstr "服务启动时立即执行一次"
+
+msgid "Perform an initial full synchronization immediately after the worker starts."
+msgstr "worker 启动后立即执行一次完整同步。"
+
+msgid "Mirror deletions"
+msgstr "镜像删除"
+
+msgid "Delete files in the destination that no longer exist in the source. Use with care."
+msgstr "删除目标目录中源目录已不存在的文件，请谨慎使用。"
+
+msgid "If a destination file already exists"
+msgstr "如果目标文件已存在"
+
+msgid "Choose whether files that already exist in the destination are overwritten or skipped. New files are copied in both modes."
+msgstr "选择目标目录中已存在的文件是覆盖还是跳过。两种模式下都会复制新文件。"
+
+msgid "Overwrite / update"
+msgstr "覆盖 / 更新"
+
+msgid "Skip existing files"
+msgstr "跳过已存在文件"
+
+msgid "File comparison method"
+msgstr "文件对比方法"
+
+msgid "Only files with the same name are compared. Choose how to decide whether they are identical. With \"Skip existing files\" selected above, existing files are always skipped."
+msgstr "仅对同名文件进行比较，请选择如何判断它们是否相同。若上方选择“跳过已存在文件”，则始终跳过已有文件。"
+
+msgid "Size"
+msgstr "大小"
+
+msgid "Size + time"
+msgstr "大小+时间"
+
+msgid "Exclude patterns"
+msgstr "排除规则"
+
+msgid "Optional comma-separated rsync exclude patterns, for example: *.tmp, cache/, .git/"
+msgstr "可选的 rsync 排除规则，用逗号分隔，例如：*.tmp, cache/, .git/"
+
+msgid "The configuration was applied, but the service could not be restarted."
+msgstr "配置已应用，但服务重启失败。"
+
+msgid "Every %d minutes"
+msgstr "每 %d 分钟"
+
+msgid "Daily at %s"
+msgstr "每天 %s"
+
+msgid "Mon"
+msgstr "周一"
+
+msgid "Tue"
+msgstr "周二"
+
+msgid "Wed"
+msgstr "周三"
+
+msgid "Thu"
+msgstr "周四"
+
+msgid "Fri"
+msgstr "周五"
+
+msgid "Sat"
+msgstr "周六"
+
+msgid "Sun"
+msgstr "周日"
+
+msgid "Weekly on %s at %s"
+msgstr "每周 %s %s"
+
+msgid "Disabled"
+msgstr "已禁用"
+
+msgid "Not running"
+msgstr "未运行"
+
+msgid "Syncing"
+msgstr "同步中"
+
+msgid "Waiting"
+msgstr "等待中"
+
+msgid "Watching for changes"
+msgstr "实时监听中"
+
+msgid "Retrying after error"
+msgstr "出错后重试"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "Starting"
+msgstr "启动中"
+
+msgid "Success"
+msgstr "成功"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "No log entries yet."
+msgstr "暂无日志。"
+
+msgid "Task"
+msgstr "任务"
+
+msgid "Schedule"
+msgstr "计划"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Last result"
+msgstr "上次结果"
+
+msgid "Last sync"
+msgstr "上次同步"
+
+msgid "Next sync"
+msgstr "下次同步"
+
+msgid "Actions"
+msgstr "操作"
+
+msgid "Log"
+msgstr "日志"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Clear log"
+msgstr "清空日志"
+
+msgid "Service"
+msgstr "服务"
+
+msgid "Active task workers"
+msgstr "活动任务进程"
+
+msgid "Restart service"
+msgstr "重启服务"
+
+msgid "Edit settings"
+msgstr "编辑设置"
+
+msgid "No synchronization tasks configured yet."
+msgstr "暂未配置同步任务。"
+
+msgid "Manual"
+msgstr "手动"
+
+msgid "Sync now"
+msgstr "立即同步"
+
+msgid "Unable to read Realsync status: "
+msgstr "无法读取 Realsync 状态："
+
+msgid "Unable to start synchronization: "
+msgstr "无法启动同步："
+
+msgid "unknown error"
+msgstr "未知错误"
+
+msgid "Synchronization request submitted."
+msgstr "同步请求已提交。"
+
+msgid "Restart the Realsync service now?"
+msgstr "确定要重启 Realsync 服务吗？"
+
+msgid "Failed to restart the service."
+msgstr "服务重启失败。"
+
+msgid "Service restarted."
+msgstr "服务已重启。"
+
+msgid "Failed to restart the service: "
+msgstr "服务重启失败："
+
+msgid "Clear the Realsync log now?"
+msgstr "确定要清空 Realsync 日志吗？"
+
+msgid "Failed to clear the log."
+msgstr "清空日志失败。"
+
+msgid "Log cleared."
+msgstr "日志已清空。"

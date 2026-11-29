@@ -1,0 +1,16 @@
+#!/bin/sh
+#
+# First-install setup for luci-app-realsync.
+
+[ -n "$IPKG_INSTROOT" ] && exit 0
+
+# Make the backend known to rpcd and grant the ACL on the next reload.
+/etc/init.d/rpcd reload 2>/dev/null
+
+# Keep the service enabled across reboots.
+/etc/init.d/realsync enable 2>/dev/null
+
+# Start it now so existing tasks resume immediately on package upgrades.
+/etc/init.d/realsync restart 2>/dev/null
+
+exit 0
