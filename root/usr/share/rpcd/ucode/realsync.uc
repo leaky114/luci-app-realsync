@@ -74,6 +74,7 @@ function task_list() {
 			dest_dir: s.dest_dir ?? '',
 			delete_files: (s.delete_files == '1'),
 			existing_files: s.existing_files ?? 'overwrite',
+			compare_method: s.compare_method ?? 'size_time',
 			exclude: s.exclude ?? '',
 
 			last_start: int(state.last_start) ?? 0,

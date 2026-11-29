@@ -182,6 +182,15 @@ return view.extend({
 		o.default = 'overwrite';
 		o.rmempty = false;
 
+		o = s.option(form.ListValue, 'compare_method', _('File comparison method'),
+			_('How to decide whether an existing destination file is identical. With "Skip existing files" selected above, existing files are always skipped.'));
+		o.value('name', _('File name only'));
+		o.value('size', _('File name + size'));
+		o.value('size_time', _('File name + size + modification time'));
+		o.default = 'size_time';
+		o.rmempty = false;
+		o.depends('existing_files', 'overwrite');
+
 		o = s.option(form.TextValue, 'exclude', _('Exclude patterns'),
 			_('Optional comma-separated rsync exclude patterns, for example: *.tmp, cache/, .git/'));
 		o.rows = 3;

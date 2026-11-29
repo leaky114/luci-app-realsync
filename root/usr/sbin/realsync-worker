@@ -27,6 +27,7 @@ SOURCE_DIR=""
 DEST_DIR=""
 DELETE_FILES=0
 EXISTING_FILES="overwrite"
+COMPARE_METHOD="size_time"
 EXCLUDE=""
 SCHEDULE_TYPE="interval"
 INTERVAL_MINUTES=60
@@ -178,6 +179,7 @@ load_config() {
 	config_get DEST_DIR "$TASK" dest_dir ""
 	config_get_bool DELETE_FILES "$TASK" delete_files 0
 	config_get EXISTING_FILES "$TASK" existing_files "overwrite"
+	config_get COMPARE_METHOD "$TASK" compare_method "size_time"
 	config_get EXCLUDE "$TASK" exclude ""
 	config_get SCHEDULE_TYPE "$TASK" schedule_type "interval"
 	config_get INTERVAL_MINUTES "$TASK" interval_minutes "60"
@@ -194,6 +196,11 @@ load_config() {
 	case "$EXISTING_FILES" in
 		overwrite|skip) ;;
 		*) EXISTING_FILES="overwrite" ;;
+	esac
+
+	case "$COMPARE_METHOD" in
+		name|size|size_time) ;;
+		*) COMPARE_METHOD="size_time" ;;
 	esac
 
 	case "$INTERVAL_MINUTES" in
@@ -332,11 +339,26 @@ do_sync() {
 	LAST_EXIT=""
 	LAST_MESSAGE="正在同步"
 	write_state
-	log "info" "开始同步: $SOURCE_DIR/ -> $DEST_DIR/$( [ "$DELETE_FILES" = "1" ] && printf ' (镜像删除)' )$( [ "$EXISTING_FILES" = "skip" ] && printf ' (跳过已存在文件)' )"
+	case "$COMPARE_METHOD" in
+		name) COMPARE_LABEL="仅文件名" ;;
+		size) COMPARE_LABEL="文件名+大小" ;;
+		*) COMPARE_LABEL="文件名+大小+时间" ;;
+	esac
+	log "info" "开始同步: $SOURCE_DIR/ -> $DEST_DIR/$( [ "$DELETE_FILES" = "1" ] && printf ' (镜像删除)' )$( [ "$EXISTING_FILES" = "skip" ] && printf ' (跳过已存在文件)' ) (对比: ${COMPARE_LABEL})"
 
 	set -- -a --itemize-changes
 	[ "$DELETE_FILES" = "1" ] && set -- "$@" --delete
-	[ "$EXISTING_FILES" = "skip" ] && set -- "$@" --ignore-existing
+
+	# Comparison modes map to rsync's quick-check behaviour:
+	#   name      -> only copy files that do not exist at the destination
+	#   size      -> same name + same size counts as identical (--size-only)
+	#   size_time -> rsync default (name + size + mtime)
+	# The skip policy always wins, regardless of the comparison mode.
+	if [ "$EXISTING_FILES" = "skip" ] || [ "$COMPARE_METHOD" = "name" ]; then
+		set -- "$@" --ignore-existing
+	elif [ "$COMPARE_METHOD" = "size" ]; then
+		set -- "$@" --size-only
+	fi
 	[ -n "$EXCLUDE" ] && {
 		OLD_IFS="$IFS"
 		IFS=','
