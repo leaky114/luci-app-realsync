@@ -14,15 +14,16 @@
 ## 快速下载安装
 
 ```sh
-wget -O /tmp/luci-app-realsync_1.0.5-1_all.ipk \
-  https://github.com/leaky114/luci-app-realsync/releases/download/v1.0.5/luci-app-realsync_1.0.5-1_all.ipk
+wget -O /tmp/luci-app-realsync_1.0.6-1_all.ipk \
+  https://github.com/leaky114/luci-app-realsync/releases/download/v1.0.6/luci-app-realsync_1.0.6-1_all.ipk
 opkg update
-opkg install /tmp/luci-app-realsync_1.0.5-1_all.ipk
+opkg install /tmp/luci-app-realsync_1.0.6-1_all.ipk
 ```
 
 ## 功能
 
 - 多任务管理：每个任务独立配置源目录、目标目录、启用状态、镜像删除和排除规则。
+- 任务配置采用表格列表，每行一个任务；常用字段直接编辑，高级选项在行内“更多”中设置。
 - 可选择目标文件已存在时的处理方式：**覆盖 / 更新**（默认）或 **跳过已存在文件**；两种模式都会复制新文件。
 - 可选择文件对比方法：**大小**、**大小+时间**（默认，等同 rsync 快速检查）。仅对同名文件进行比较。
 - 定时同步：
@@ -103,8 +104,8 @@ OpenWrt SDK 的 `po2lmo` 工具。
 输出：
 
 ```text
-dist/luci-app-realsync_1.0.5-1_all.ipk
-dist/luci-app-realsync_1.0.5-1_all.ipk.sha256
+dist/luci-app-realsync_1.0.6-1_all.ipk
+dist/luci-app-realsync_1.0.6-1_all.ipk.sha256
 ```
 
 ### 方式二：使用 OpenWrt SDK
@@ -124,10 +125,10 @@ make package/luci-app-realsync/compile V=s
 从本地构建产物安装：
 
 ```sh
-scp dist/luci-app-realsync_1.0.5-1_all.ipk root@192.168.1.8:/tmp/
+scp dist/luci-app-realsync_1.0.6-1_all.ipk root@192.168.1.8:/tmp/
 ssh root@192.168.1.8
 opkg update
-opkg install /tmp/luci-app-realsync_1.0.5-1_all.ipk
+opkg install /tmp/luci-app-realsync_1.0.6-1_all.ipk
 ```
 
 也可以直接从 GitHub Release 下载安装，见上方“快速下载安装”。
@@ -137,7 +138,7 @@ opkg install /tmp/luci-app-realsync_1.0.5-1_all.ipk
 升级：
 
 ```sh
-opkg install --force-reinstall /tmp/luci-app-realsync_1.0.5-1_all.ipk
+opkg install --force-reinstall /tmp/luci-app-realsync_1.0.6-1_all.ipk
 /etc/init.d/rpcd reload
 ```
 
