@@ -14,15 +14,16 @@
 ## 快速下载安装
 
 ```sh
-wget -O /tmp/luci-app-realsync_1.0.1-1_all.ipk \
-  https://github.com/leaky114/luci-app-realsync/releases/download/v1.0.1/luci-app-realsync_1.0.1-1_all.ipk
+wget -O /tmp/luci-app-realsync_1.0.2-1_all.ipk \
+  https://github.com/leaky114/luci-app-realsync/releases/download/v1.0.2/luci-app-realsync_1.0.2-1_all.ipk
 opkg update
-opkg install /tmp/luci-app-realsync_1.0.1-1_all.ipk
+opkg install /tmp/luci-app-realsync_1.0.2-1_all.ipk
 ```
 
 ## 功能
 
 - 多任务管理：每个任务独立配置源目录、目标目录、启用状态、镜像删除和排除规则。
+- 可选择目标文件已存在时的处理方式：**覆盖 / 更新**（默认）或 **跳过已存在文件**；两种模式都会复制新文件。
 - 定时同步：
   - 固定间隔（分钟）
   - 每天指定时间（24 小时制 HH:MM）
@@ -101,8 +102,8 @@ OpenWrt SDK 的 `po2lmo` 工具。
 输出：
 
 ```text
-dist/luci-app-realsync_1.0.1-1_all.ipk
-dist/luci-app-realsync_1.0.1-1_all.ipk.sha256
+dist/luci-app-realsync_1.0.2-1_all.ipk
+dist/luci-app-realsync_1.0.2-1_all.ipk.sha256
 ```
 
 ### 方式二：使用 OpenWrt SDK
@@ -122,10 +123,10 @@ make package/luci-app-realsync/compile V=s
 从本地构建产物安装：
 
 ```sh
-scp dist/luci-app-realsync_1.0.1-1_all.ipk root@192.168.1.8:/tmp/
+scp dist/luci-app-realsync_1.0.2-1_all.ipk root@192.168.1.8:/tmp/
 ssh root@192.168.1.8
 opkg update
-opkg install /tmp/luci-app-realsync_1.0.1-1_all.ipk
+opkg install /tmp/luci-app-realsync_1.0.2-1_all.ipk
 ```
 
 也可以直接从 GitHub Release 下载安装，见上方“快速下载安装”。
@@ -135,7 +136,7 @@ opkg install /tmp/luci-app-realsync_1.0.1-1_all.ipk
 升级：
 
 ```sh
-opkg install --force-reinstall /tmp/luci-app-realsync_1.0.1-1_all.ipk
+opkg install --force-reinstall /tmp/luci-app-realsync_1.0.2-1_all.ipk
 /etc/init.d/rpcd reload
 ```
 
@@ -176,6 +177,7 @@ opkg remove luci-app-realsync
 | `realtime_debounce` | 实时同步防抖秒数，1–60（`realtime`） |
 | `run_on_start` | worker 启动时是否立即同步一次（`manual` 模式忽略） |
 | `delete_files` | 是否向目标端传递 `--delete` |
+| `existing_files` | 目标文件已存在时：`overwrite`（覆盖/更新，默认）或 `skip`（跳过，使用 `--ignore-existing`） |
 | `exclude` | 逗号分隔的 rsync 排除规则，例如 `*.tmp, cache/, .git/` |
 
 ## 调度行为
@@ -220,6 +222,7 @@ uci set realsync.backup.schedule_type='daily'
 uci set realsync.backup.daily_time='03:30'
 uci set realsync.backup.run_on_start='0'
 uci set realsync.backup.delete_files='0'
+uci set realsync.backup.existing_files='overwrite'
 uci set realsync.backup.exclude='*.tmp, cache/'
 uci commit realsync
 /etc/init.d/realsync restart
@@ -273,6 +276,7 @@ uci commit realsync
 - 实时 inotify 同步、实时模式“立即同步”。
 - 镜像删除、排除规则、失败状态、日志查看/清空。
 - 逐文件同步日志：复制、删除、目录/链接变更均记录，且同步摘要包含复制/删除/其他变更数量。
+- 目标已存在文件：`skip` 保留旧文件并复制新文件；`overwrite` 覆盖更新旧文件，日志会明确标注模式。
 - 多任务并行、单任务失败隔离。
 - 服务停止后 worker 与 inotify 子进程正常清理。
 
@@ -281,6 +285,8 @@ uci commit realsync
 - 仅支持本地文件系统路径作为源和目标；不支持 `user@host:/path` 远程 rsync 目标。
 - 源目录与目标目录不能相同，也不能互相嵌套，防止递归复制和 `--delete` 误删。
 - `delete_files=1` 时目标端会删除源端不存在的文件，请先小范围验证。
+- `existing_files=skip` 只跳过目标端已存在的文件，不会阻止新文件复制；若同时启用
+  `delete_files=1`，目标端多余文件仍会被删除。
 - 默认只传递安全的基础 rsync 参数（`-a`、可选 `--delete`、`--exclude`），不开放任意
   shell 参数，避免命令注入。
 - 依赖路由器系统时区；修改时区后建议重启服务。

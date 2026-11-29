@@ -175,6 +175,13 @@ return view.extend({
 		o.default = '0';
 		o.rmempty = false;
 
+		o = s.option(form.ListValue, 'existing_files', _('If a destination file already exists'),
+			_('Choose whether files that already exist in the destination are overwritten or skipped. New files are copied in both modes.'));
+		o.value('overwrite', _('Overwrite / update'));
+		o.value('skip', _('Skip existing files'));
+		o.default = 'overwrite';
+		o.rmempty = false;
+
 		o = s.option(form.TextValue, 'exclude', _('Exclude patterns'),
 			_('Optional comma-separated rsync exclude patterns, for example: *.tmp, cache/, .git/'));
 		o.rows = 3;

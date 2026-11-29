@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: luci-app-realsync 1.0.1\n"
+"Project-Id-Version: luci-app-realsync 1.0.2\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-29 13:30+0800\n"
 "PO-Revision-Date: 2026-11-29 13:30+0800\n"
@@ -176,6 +176,18 @@ msgstr "镜像删除"
 
 msgid "Delete files in the destination that no longer exist in the source. Use with care."
 msgstr "删除目标目录中源目录已不存在的文件，请谨慎使用。"
+
+msgid "If a destination file already exists"
+msgstr "如果目标文件已存在"
+
+msgid "Choose whether files that already exist in the destination are overwritten or skipped. New files are copied in both modes."
+msgstr "选择目标目录中已存在的文件是覆盖还是跳过。两种模式下都会复制新文件。"
+
+msgid "Overwrite / update"
+msgstr "覆盖 / 更新"
+
+msgid "Skip existing files"
+msgstr "跳过已存在文件"
 
 msgid "Exclude patterns"
 msgstr "排除规则"

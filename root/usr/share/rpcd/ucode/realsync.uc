@@ -73,6 +73,7 @@ function task_list() {
 			source_dir: s.source_dir ?? '',
 			dest_dir: s.dest_dir ?? '',
 			delete_files: (s.delete_files == '1'),
+			existing_files: s.existing_files ?? 'overwrite',
 			exclude: s.exclude ?? '',
 
 			last_start: int(state.last_start) ?? 0,
