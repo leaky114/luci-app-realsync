@@ -199,7 +199,7 @@ load_config() {
 	esac
 
 	case "$COMPARE_METHOD" in
-		name|size|size_time) ;;
+		size|size_time) ;;
 		*) COMPARE_METHOD="size_time" ;;
 	esac
 
@@ -340,7 +340,6 @@ do_sync() {
 	LAST_MESSAGE="正在同步"
 	write_state
 	case "$COMPARE_METHOD" in
-		name) COMPARE_LABEL="仅文件名" ;;
 		size) COMPARE_LABEL="文件名+大小" ;;
 		*) COMPARE_LABEL="文件名+大小+时间" ;;
 	esac
@@ -350,11 +349,10 @@ do_sync() {
 	[ "$DELETE_FILES" = "1" ] && set -- "$@" --delete
 
 	# Comparison modes map to rsync's quick-check behaviour:
-	#   name      -> only copy files that do not exist at the destination
 	#   size      -> same name + same size counts as identical (--size-only)
 	#   size_time -> rsync default (name + size + mtime)
 	# The skip policy always wins, regardless of the comparison mode.
-	if [ "$EXISTING_FILES" = "skip" ] || [ "$COMPARE_METHOD" = "name" ]; then
+	if [ "$EXISTING_FILES" = "skip" ]; then
 		set -- "$@" --ignore-existing
 	elif [ "$COMPARE_METHOD" = "size" ]; then
 		set -- "$@" --size-only

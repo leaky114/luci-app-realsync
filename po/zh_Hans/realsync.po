@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: luci-app-realsync 1.0.3\n"
+"Project-Id-Version: luci-app-realsync 1.0.4\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-29 13:30+0800\n"
 "PO-Revision-Date: 2026-11-29 13:30+0800\n"
@@ -192,11 +192,8 @@ msgstr "跳过已存在文件"
 msgid "File comparison method"
 msgstr "文件对比方法"
 
-msgid "How to decide whether an existing destination file is identical. With \"Skip existing files\" selected above, existing files are always skipped."
-msgstr "用于判断目标端已有文件是否相同。若上方选择“跳过已存在文件”，则始终跳过已有文件。"
-
-msgid "File name only"
-msgstr "仅文件名"
+msgid "Only files with the same name are compared. Choose how to decide whether they are identical. With \"Skip existing files\" selected above, existing files are always skipped."
+msgstr "仅对同名文件进行比较，请选择如何判断它们是否相同。若上方选择“跳过已存在文件”，则始终跳过已有文件。"
 
 msgid "File name + size"
 msgstr "文件名 + 大小"

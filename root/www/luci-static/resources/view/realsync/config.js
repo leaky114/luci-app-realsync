@@ -183,8 +183,7 @@ return view.extend({
 		o.rmempty = false;
 
 		o = s.option(form.ListValue, 'compare_method', _('File comparison method'),
-			_('How to decide whether an existing destination file is identical. With "Skip existing files" selected above, existing files are always skipped.'));
-		o.value('name', _('File name only'));
+			_('Only files with the same name are compared. Choose how to decide whether they are identical. With "Skip existing files" selected above, existing files are always skipped.'));
 		o.value('size', _('File name + size'));
 		o.value('size_time', _('File name + size + modification time'));
 		o.default = 'size_time';
