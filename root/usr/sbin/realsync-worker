@@ -294,7 +294,7 @@ check_paths() {
 }
 
 do_sync() {
-	local start end rc summary elapsed pattern
+	local start end rc summary elapsed pattern reason
 	local copied=0 deleted=0 changed=0
 	local line code path other_output=""
 
@@ -345,7 +345,7 @@ do_sync() {
 	esac
 	log "info" "开始同步: $SOURCE_DIR/ -> $DEST_DIR/$( [ "$DELETE_FILES" = "1" ] && printf ' (镜像删除)' )$( [ "$EXISTING_FILES" = "skip" ] && printf ' (跳过已存在文件)' ) (对比: ${COMPARE_LABEL})"
 
-	set -- -a --itemize-changes
+	set -- -a --itemize-changes --8-bit-output
 	[ "$DELETE_FILES" = "1" ] && set -- "$@" --delete
 
 	# Comparison modes map to rsync's quick-check behaviour:
@@ -438,12 +438,27 @@ do_sync() {
 		LAST_MESSAGE="同步完成，耗时 ${elapsed} 秒；复制 ${copied} 个文件，删除 ${deleted} 个，其他变更 ${changed} 个"
 		log "info" "$LAST_MESSAGE。"
 	else
+		case "$rc" in
+			11) reason="文件 I/O 错误或目标存储不可用" ;;
+			12) reason="rsync 协议错误" ;;
+			23) reason="部分文件传输失败" ;;
+			24) reason="源文件在同步过程中消失" ;;
+			30) reason="rsync 数据传输超时" ;;
+			35) reason="连接超时" ;;
+			*)  reason="rsync 错误" ;;
+		esac
 		summary=$(printf '%s' "$other_output" | tail -n 4 | tr '\r\n' '  ' | cut -c1-500)
 		[ -n "$summary" ] || summary="rsync 无输出"
 		STATE="failed"
 		LAST_RESULT="failed"
-		LAST_MESSAGE="rsync 返回 ${rc}：${summary}"
-		log "error" "同步失败，rsync 返回 ${rc}。${summary}"
+		LAST_MESSAGE="rsync 返回 ${rc}（${reason}）：${summary}"
+		log "error" "同步失败，rsync 返回 ${rc}（${reason}）。${summary}"
+
+		case "$summary" in
+			*"Host is down"*|*"host is down"*|*"Stale file handle"*|*"stale file handle"*|*"Connection timed out"*|*"Transport endpoint is not connected"*)
+				log "error" "目标存储不可用：请检查目标目录 $DEST_DIR 的挂载和网络连接（mount、df -h、dmesg）。"
+				;;
+		esac
 	fi
 	write_state
 
