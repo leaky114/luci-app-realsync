@@ -14,10 +14,10 @@
 ## 快速下载安装
 
 ```sh
-wget -O /tmp/luci-app-realsync_1.0.6-1_all.ipk \
-  https://github.com/leaky114/luci-app-realsync/releases/download/v1.0.6/luci-app-realsync_1.0.6-1_all.ipk
+wget -O /tmp/luci-app-realsync_1.0.7-1_all.ipk \
+  https://github.com/leaky114/luci-app-realsync/releases/download/v1.0.7/luci-app-realsync_1.0.7-1_all.ipk
 opkg update
-opkg install /tmp/luci-app-realsync_1.0.6-1_all.ipk
+opkg install /tmp/luci-app-realsync_1.0.7-1_all.ipk
 ```
 
 ## 功能
@@ -104,8 +104,8 @@ OpenWrt SDK 的 `po2lmo` 工具。
 输出：
 
 ```text
-dist/luci-app-realsync_1.0.6-1_all.ipk
-dist/luci-app-realsync_1.0.6-1_all.ipk.sha256
+dist/luci-app-realsync_1.0.7-1_all.ipk
+dist/luci-app-realsync_1.0.7-1_all.ipk.sha256
 ```
 
 ### 方式二：使用 OpenWrt SDK
@@ -125,10 +125,10 @@ make package/luci-app-realsync/compile V=s
 从本地构建产物安装：
 
 ```sh
-scp dist/luci-app-realsync_1.0.6-1_all.ipk root@192.168.1.8:/tmp/
+scp dist/luci-app-realsync_1.0.7-1_all.ipk root@192.168.1.8:/tmp/
 ssh root@192.168.1.8
 opkg update
-opkg install /tmp/luci-app-realsync_1.0.6-1_all.ipk
+opkg install /tmp/luci-app-realsync_1.0.7-1_all.ipk
 ```
 
 也可以直接从 GitHub Release 下载安装，见上方“快速下载安装”。
@@ -138,7 +138,7 @@ opkg install /tmp/luci-app-realsync_1.0.6-1_all.ipk
 升级：
 
 ```sh
-opkg install --force-reinstall /tmp/luci-app-realsync_1.0.6-1_all.ipk
+opkg install --force-reinstall /tmp/luci-app-realsync_1.0.7-1_all.ipk
 /etc/init.d/rpcd reload
 ```
 
@@ -284,6 +284,29 @@ uci commit realsync
 - 两种对比方法：大小、大小+时间（比较前提为同名文件）。
 - 多任务并行、单任务失败隔离。
 - 服务停止后 worker 与 inotify 子进程正常清理。
+
+## 常见问题
+
+### rsync 返回 11，日志出现 `Host is down` 或 `Stale file handle`
+
+这是**目标存储不可用**，不是同步逻辑错误。常见原因：
+
+- `/mnt/...` 是 CIFS/NFS 网络共享，NAS 或上游主机掉线。
+- USB/硬盘挂载掉线、磁盘 I/O 错误。
+- 目标目录所在文件系统被卸载或只读。
+
+排查命令：
+
+```sh
+mount | grep /mnt
+df -h
+dmesg | tail -50
+ls -la /mnt/lk
+```
+
+确认挂载恢复后，下一次定时同步或点击“立即同步”会自动重试。
+1.0.7 起日志会额外提示目标存储不可用，并原样显示中文文件名（不再出现
+`\#345\#233...` 转义）。
 
 ## 安全与限制
 

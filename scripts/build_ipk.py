@@ -16,7 +16,7 @@ from pathlib import Path
 from build_lmo import compile_lmo, parse_po
 
 PACKAGE = 'luci-app-realsync'
-VERSION = '1.0.6'
+VERSION = '1.0.7'
 RELEASE = '1'
 DEPENDS = 'luci-base, rpcd-mod-ucode, ucode-mod-fs, ucode-mod-uci, rsync, inotifywait, flock'
 DESCRIPTION = (
