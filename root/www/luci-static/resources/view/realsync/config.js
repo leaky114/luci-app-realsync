@@ -19,6 +19,77 @@ function validate_absolute(value) {
 	return value.charAt(0) === '/';
 }
 
+/*
+ * A text field with a compact directory picker button.  The input stays the
+ * real form control (so manual entry and validation keep working); the
+ * built-in LuCI file browser is opened from the adjacent button and writes
+ * the selected directory back into the input.
+ */
+function render_directory_widget(option, section_id, cfgvalue) {
+	var value = (cfgvalue != null) ? cfgvalue : (option.default || '');
+	var input = new ui.Textfield(value, {
+		id: option.cbid(section_id),
+		optional: option.optional || option.rmempty,
+		datatype: option.datatype,
+		placeholder: option.placeholder,
+		validate: option.getValidator(section_id),
+		disabled: (option.readonly != null) ? option.readonly : option.map.readonly
+	}).render();
+
+	// Do not stat the configured path here: a stale network/USB mount could
+	// block the whole page while rendering.  The browser starts at "/" and
+	// the visible input keeps the current value for manual editing.
+	var picker = new ui.FileUpload('', {
+		browser: false,
+		directory_select: true,
+		directory_create: false,
+		show_hidden: true,
+		enable_upload: false,
+		enable_remove: false,
+		enable_download: false,
+		root_directory: '/'
+	});
+
+	return Promise.resolve(picker.render()).then(function(pickerNode) {
+		var hidden = pickerNode.querySelector('input[type="hidden"]');
+		var browserButton = pickerNode.querySelector('.open-file-browser');
+
+		pickerNode.className = 'rs-dir-picker';
+		pickerNode.style.display = '';
+
+		if (browserButton)
+			browserButton.style.display = 'none';
+
+		if (hidden) {
+			hidden.addEventListener('change', function() {
+				if (hidden.value) {
+					input.value = hidden.value;
+					input.dispatchEvent(new Event('input', { bubbles: true }));
+					input.dispatchEvent(new Event('change', { bubbles: true }));
+				}
+			});
+		}
+
+		var button = E('button', {
+			'type': 'button',
+			'class': 'btn cbi-button cbi-button-action rs-dir-pick',
+			'title': _('Choose a folder'),
+			'click': function(ev) {
+				ev.preventDefault();
+
+				// Start browsing at the path currently typed in the field.
+				if (hidden)
+					hidden.value = input.value;
+
+				if (browserButton)
+					browserButton.click();
+			}
+		}, [ _('Browse') ]);
+
+		return E('div', { 'class': 'rs-dir-input' }, [ input, button, pickerNode ]);
+	});
+}
+
 return view.extend({
 	load: function() {
 		return uci.load('realsync');
@@ -93,6 +164,9 @@ return view.extend({
 				return _('The path must be absolute and start with "/".');
 			return true;
 		};
+		o.renderWidget = function(section_id, option_index, cfgvalue) {
+			return render_directory_widget(this, section_id, cfgvalue);
+		};
 
 		o = s.option(form.Value, 'dest_dir', _('Destination directory'),
 			_('Absolute path. It is created automatically when missing.'));
@@ -105,6 +179,9 @@ return view.extend({
 			if (!validate_absolute(value))
 				return _('The path must be absolute and start with "/".');
 			return true;
+		};
+		o.renderWidget = function(section_id, option_index, cfgvalue) {
+			return render_directory_widget(this, section_id, cfgvalue);
 		};
 
 		o = s.option(form.ListValue, 'schedule_type', _('Synchronization schedule'));
@@ -244,6 +321,30 @@ return view.extend({
 		o.placeholder = '*.tmp, cache/, .git/';
 		o.rmempty = true;
 		o.modalonly = true;
+
+		if (!document.getElementById('realsync-table-style')) {
+			document.head.appendChild(E('style', { 'id': 'realsync-table-style' }, [
+				'#cbi-realsync-task .cbi-section-table { table-layout: fixed !important; width: calc(100% - 40px) !important; max-width: calc(100% - 40px) !important; min-width: 0 !important; box-sizing: border-box !important; border-collapse: collapse !important; border-spacing: 0 !important; }',
+				'#cbi-realsync-task .cbi-section-table th, #cbi-realsync-task .cbi-section-table td { box-sizing: border-box !important; padding-left: 6px !important; padding-right: 6px !important; }',
+				'#cbi-realsync-task .cbi-section-table th:nth-child(1) { width: 40px !important; }',
+				'#cbi-realsync-task .cbi-section-table th:nth-child(2) { width: 90px !important; }',
+				'#cbi-realsync-task .cbi-section-table th:nth-child(3) { width: 340px !important; }',
+				'#cbi-realsync-task .cbi-section-table th:nth-child(4) { width: 340px !important; }',
+				'#cbi-realsync-task .cbi-section-table th:nth-child(5) { width: 92px !important; }',
+				'#cbi-realsync-task .cbi-section-table th:nth-child(6) { width: 110px !important; }',
+				'#cbi-realsync-task .cbi-section-table th:nth-child(7) { width: 85px !important; }',
+				'#cbi-realsync-task .cbi-section-table th:nth-child(8) { width: 40px !important; }',
+				'#cbi-realsync-task .cbi-section-table th:nth-child(9) { width: 100px !important; }',
+				'#cbi-realsync-task .cbi-section-table td { vertical-align: middle; }',
+				'#cbi-realsync-task .rs-dir-input { display: flex; align-items: center; gap: 4px; }',
+				'#cbi-realsync-task .rs-dir-input > div:first-child { flex: 0 0 280px; width: 280px !important; min-width: 280px !important; max-width: 280px !important; }',
+				'#cbi-realsync-task .rs-dir-input > div:first-child > input { width: 100% !important; }',
+				'#cbi-realsync-task .rs-dir-pick { flex: 0 0 auto; min-width: 44px; padding: 0 8px; }',
+				'#cbi-realsync-task .rs-dir-picker { position: relative; display: inline-block; width: 0; height: 0; }',
+				'#cbi-realsync-task .rs-dir-picker .cbi-filebrowser { position: absolute; top: 100%; left: 0; z-index: 2000; min-width: 420px; max-width: 520px; max-height: 380px; overflow: auto; background: var(--background-color-high, #fff); box-shadow: 0 2px 8px rgba(0,0,0,.25); }',
+				'#cbi-realsync-task td[data-name="schedule_type"] select { width: 80px !important; min-width: 80px !important; max-width: 80px !important; }'
+			]));
+		}
 
 		return m.render();
 	},
