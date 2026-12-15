@@ -15,7 +15,7 @@
 
 ```sh
 wget -O /tmp/luci-app-realsync_1.0.10-1_all.ipk \
-  https://github.com/leaky114/luci-app-realsync/releases/download/v1.0.10/luci-app-realsync_1.0.10-1_all.ipk
+  https://github.com/leaky114/luci-app-realsync/releases/download/1.0.10/luci-app-realsync_1.0.10-1_all.ipk
 opkg update
 opkg install /tmp/luci-app-realsync_1.0.10-1_all.ipk
 ```
