@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: luci-app-realsync 1.0.8\n"
+"Project-Id-Version: luci-app-realsync 1.0.9\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-29 13:30+0800\n"
 "PO-Revision-Date: 2026-11-29 13:30+0800\n"
@@ -65,12 +65,6 @@ msgstr "同步任务"
 
 msgid "Add task"
 msgstr "添加任务"
-
-msgid "Browse"
-msgstr "选择"
-
-msgid "Choose a folder"
-msgstr "选择文件夹"
 
 msgid "Task enabled"
 msgstr "启用任务"
