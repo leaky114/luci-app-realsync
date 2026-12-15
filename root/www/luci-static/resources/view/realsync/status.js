@@ -188,6 +188,10 @@ return view.extend({
 				E('span', { 'style': 'color:' + color + ';font-weight:bold' }, [ text ])
 			]),
 			E('p', {}, [
+				E('strong', {}, [ _('Version') + ': ' ]),
+				String(status.version || '—')
+			]),
+			E('p', {}, [
 				E('strong', {}, [ _('Active task workers') + ': ' ]),
 				String(service.instances || 0)
 			]),

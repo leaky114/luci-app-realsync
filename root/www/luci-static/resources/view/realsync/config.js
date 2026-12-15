@@ -12,6 +12,12 @@ var callRestart = rpc.declare({
 	expect: {}
 });
 
+var callStatus = rpc.declare({
+	object: 'luci.realsync',
+	method: 'status',
+	expect: {}
+});
+
 function validate_absolute(value) {
 	if (value == null || value === '')
 		return true;
@@ -21,14 +27,19 @@ function validate_absolute(value) {
 
 return view.extend({
 	load: function() {
-		return uci.load('realsync');
+		return Promise.all([
+			uci.load('realsync'),
+			L.resolveDefault(callStatus(), {})
+		]);
 	},
 
-	render: function() {
+	render: function(data) {
 		var m, s, o;
+		var status = (data && data[1]) || {};
 
 		m = new form.Map('realsync', _('Realsync data synchronization'),
-			_('Keep local directories in sync with rsync. Tasks can run on a fixed interval, at a daily or weekly time, in real time using inotify, or only when triggered manually.'));
+			_('Keep local directories in sync with rsync. Tasks can run on a fixed interval, at a daily or weekly time, in real time using inotify, or only when triggered manually.') +
+			' ' + _('Version') + ': ' + (status.version || '—'));
 
 		/*
 		 * Global service settings
@@ -248,7 +259,9 @@ return view.extend({
 		if (!document.getElementById('realsync-width-style')) {
 			document.head.appendChild(E('style', { 'id': 'realsync-width-style' }, [
 				'#cbi-realsync-task td[data-name="source_dir"] input, #cbi-realsync-task td[data-name="dest_dir"] input { width: 280px !important; min-width: 280px !important; max-width: 280px !important; }',
-				'#cbi-realsync-task td[data-name="task_name"] input, #cbi-realsync-task td[data-name="schedule_type"] select, #cbi-realsync-task td[data-name="existing_files"] select, #cbi-realsync-task td[data-name="compare_method"] select { width: 100px !important; min-width: 100px !important; max-width: 100px !important; }'
+				'#cbi-realsync-task td[data-name="existing_files"] select { width: 120px !important; min-width: 120px !important; max-width: 120px !important; }',
+				'#cbi-realsync-task td[data-name="task_name"] input, #cbi-realsync-task td[data-name="schedule_type"] select, #cbi-realsync-task td[data-name="compare_method"] select { width: 100px !important; min-width: 100px !important; max-width: 100px !important; }',
+				'#cbi-realsync-task .cbi-section-table th, #cbi-realsync-task .cbi-section-table td { padding-left: 15px !important; padding-right: 15px !important; }'
 			]));
 		}
 

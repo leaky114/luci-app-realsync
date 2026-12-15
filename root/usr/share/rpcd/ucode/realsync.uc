@@ -13,6 +13,26 @@ import { cursor } from 'uci';
 
 const STATE_DIR = '/var/run/realsync';
 const LOG_FILE = '/var/log/realsync.log';
+const VERSION_FILE = '/usr/share/realsync/version';
+
+function package_version() {
+	let version = trim(readfile(VERSION_FILE) ?? '');
+
+	if (version)
+		return version;
+
+	let control = readfile('/usr/lib/opkg/info/luci-app-realsync.control') ?? '';
+
+	for (let line in split(control, '\n')) {
+		if (substr(line, 0, 8) == 'Version:') {
+			version = trim(substr(line, 8));
+			if (version)
+				return version;
+		}
+	}
+
+	return 'unknown';
+}
 
 function read_state(section) {
 	let result = {};
@@ -118,6 +138,7 @@ const methods = {
 
 			return {
 				ok: true,
+				version: package_version(),
 				service: {
 					running: service_running(),
 					enabled: (uci.get('realsync', 'settings', 'enabled') ?? '1') == '1',
